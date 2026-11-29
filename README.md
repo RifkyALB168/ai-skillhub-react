@@ -19,7 +19,7 @@ AI SkillHub adalah aplikasi untuk menemukan, menyimpan, dan membagikan *AI Skill
 - [Tailwind CSS v4](https://tailwindcss.com/) melalui plugin `@tailwindcss/vite`
 - [NestJS 11](https://nestjs.com/), TypeScript, class-validator, dan Swagger UI untuk backend
 - PostgreSQL dan Prisma ORM 6 untuk penyimpanan Skill
-- Font [Geist](https://fonts.google.com/specimen/Geist) dari Google Fonts
+- Font Geist disajikan lokal lewat Fontsource
 
 ## Cara Menjalankan
 
@@ -384,3 +384,55 @@ AuthService memakai bcrypt saat menyimpan dan memeriksa kata sandi. Seluruh endp
 Untuk menguji di Swagger, jalankan register dan login, lalu masukkan accessToken melalui **Authorize** sebelum mencoba endpoint Skill. Helmet menambahkan header keamanan ke respons. Query aplikasi menggunakan metode Prisma dengan nilai input sebagai parameter untuk mengurangi risiko SQL injection.
 
 Konfigurasi JWT_SECRET dijelaskan di [panduan backend](backend/README.md). Bukti uji dan penjelasan ada di [laporan tugas](docs/Laporan-JWT-AI-SkillHub.docx).
+
+---
+
+## BAB 12 Testing dan Optimisasi Performa
+
+### Kontrak fungsi dan unit test
+
+Jalankan `npm test` dari root proyek. Vitest menjalankan **12 kasus** dengan pola Arrange, Act, Assert.
+
+| Fungsi | Kontrak | Kasus yang diuji |
+|---|---|---|
+| `summarizeSkills(skills)` | Untuk array Skill dari API, hasilnya adalah jumlah item, jumlah kategori unik, dan penjumlahan `favs`. Daftar kosong menghasilkan tiga angka nol. Fungsi tidak mengubah array atau isinya. | 4 kasus, termasuk kategori berulang, daftar kosong, dan input yang dibekukan. |
+| `getApiErrorMessage(data)` | Pesan teks dikembalikan langsung. Pesan validasi yang berupa array digabung dalam urutan aslinya. Payload kosong atau tanpa teks yang bisa ditampilkan menghasilkan pesan umum. Elemen kosong dan nonteks tidak ikut ditampilkan. | 8 kasus, termasuk string, array valid, `null`, objek kosong, angka, string kosong, array kosong, dan array dengan nilai campuran. |
+
+### Audit awal
+
+Halaman yang diukur adalah halaman masuk (`/`), yaitu tampilan pertama ketika pengunjung belum punya sesi. Kedua audit memakai build produksi, URL `http://127.0.0.1:4173/`, dan Lighthouse 13.6.0 melalui CLI dengan Chrome headless. Mode mobile menggunakan simulasi Slow 4G dan profil perangkat yang sama. Baseline berasal dari commit `36eb41e` dengan satu koreksi sebelum audit, yaitu deklarasi state `session` supaya halaman bisa dirender.
+
+| Temuan Lighthouse awal | Dampak |
+|---|---|
+| Render-blocking requests | Stylesheet Google Fonts dan CSS lokal menahan render. Perkiraan peluang penghematan 830 ms. |
+| Network dependency tree | Browser menunggu CSS Google Fonts sebelum meminta file font dari Google Fonts. Rantai terpanjang tercatat sekitar 1.362 ms. |
+| Reduce unused JavaScript | Sekitar 41 KiB JavaScript di bundle awal belum dipakai saat halaman masuk tampil. |
+
+### Optimisasi
+
+1. **Font lokal.** Geist disajikan dari origin aplikasi dengan `font-display: swap`. Browser tidak perlu menunggu stylesheet Google Fonts dari origin lain sebelum menemukan file font.
+2. **Pemisahan bundle dashboard.** `React.lazy` dan `Suspense` menunda pemuatan `SkillDashboard` sampai login berhasil. Audit sesudah optimasi memperlihatkan bundle dashboard tidak ikut ditransfer pada kunjungan awal.
+3. **Mengurangi pekerjaan saat render ulang.** `useMemo` menghitung ulang ringkasan hanya ketika array `skills` berubah. `React.memo` menghindari render ulang daftar GitHub ketika state dashboard lain berubah. Efeknya berlaku di dashboard setelah login dan tidak diukur oleh audit halaman masuk.
+
+### Perbandingan Lighthouse mobile
+
+| Metrik | Sebelum | Sesudah |
+|---|---:|---:|
+| Skor performa | 99 | 100 |
+| First Contentful Paint | 1,46 s | 0,76 s |
+| Largest Contentful Paint | 1,46 s | 0,76 s |
+| Speed Index | 2,35 s | 0,76 s |
+| Total Blocking Time | 0 ms | 21,5 ms |
+| Cumulative Layout Shift | 0 | 0 |
+| Transfer JavaScript awal | 70,35 KiB | 68,69 KiB |
+| Permintaan ke Google Fonts | 2 | 0 |
+
+Halaman masuk tampil lebih cepat pada pengukuran sesudah optimasi. Jalur font menjadi lebih pendek dan JavaScript awal sedikit berkurang. TBT naik pada pengukuran ini, sedangkan CLS tetap nol. Angka berasal dari satu audit per versi pada lingkungan lokal dan dapat berubah saat audit diulang.
+
+| Bukti | Screenshot |
+|---|---|
+| Vitest, 12 lulus | [Hasil pengujian](docs/screenshots/minggu-12/01-unit-test.jpg) |
+| Lighthouse sebelum, skor 99 | [Laporan awal](docs/screenshots/minggu-12/02-lighthouse-sebelum.jpg) |
+| Lighthouse sesudah, skor 100 | [Laporan akhir](docs/screenshots/minggu-12/03-lighthouse-sesudah.jpg) |
+| Halaman masuk desktop, 1536 px | [Tampilan desktop](docs/screenshots/minggu-12/04-desktop.jpg) |
+| Halaman masuk mobile, 390 px | [Tampilan mobile](docs/screenshots/minggu-12/05-mobile.jpg) |

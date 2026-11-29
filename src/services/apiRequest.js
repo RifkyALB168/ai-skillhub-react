@@ -1,3 +1,5 @@
+import { getApiErrorMessage } from '../utils/getApiErrorMessage'
+
 export async function apiRequest(path, options = {}) {
   let response
   try {
@@ -10,8 +12,7 @@ export async function apiRequest(path, options = {}) {
   }
   const data = await response.json().catch(() => null)
   if (!response.ok) {
-    const message = Array.isArray(data?.message) ? data.message.join(' ') : data?.message
-    const err = new Error(message || 'Permintaan gagal. Pastikan server NestJS berjalan.')
+    const err = new Error(getApiErrorMessage(data))
     err.status = response.status
     throw err
   }

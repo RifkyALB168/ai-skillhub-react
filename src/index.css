@@ -2,5 +2,5 @@
 
 /* Font Geist jadi font bawaan untuk class font-sans */
 @theme {
-  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useState } from 'react'
 
 // Repo GitHub dengan topik agent-skills, diurutkan dari bintang terbanyak
 const API_URL = 'https://api.github.com/search/repositories?q=topic:agent-skills&sort=stars&per_page=6'
@@ -90,4 +90,4 @@ function GitHubSkills() {
   )
 }
 
-export default GitHubSkills
+export default memo(GitHubSkills)
