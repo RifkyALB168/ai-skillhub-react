@@ -461,33 +461,26 @@ Semua 32 tes backend lulus dengan database uji yang sudah dimigrasi dan `TEST_DA
 
 ## Pekan 14 Deployment Full-Stack
 
-AI SkillHub menggunakan React/Vite untuk antarmuka dan NestJS untuk API. Panduan deployment menetapkan Render untuk frontend dan backend, Neon untuk PostgreSQL, serta Groq untuk saran prioritas.
+AI SkillHub terbit di Vercel Hobby. Frontend dan backend diunggah dari snapshot commit `0e933f3` menggunakan Vercel Drop. Database PostgreSQL berjalan di Neon region Singapura.
 
-### Pengaturan layanan
+- [Frontend AI SkillHub](https://ai-skillhub-rifky.vercel.app)
+- [Backend AI SkillHub dan health check](https://ai-skillhub-rifky-api.vercel.app/api/health)
+- [Laporan Pekan 14 dan tangkapan layar production](docs/Laporan-Pekan-14-Deployment-AI-SkillHub.pdf)
 
-| Layanan | Konfigurasi |
+| Proyek | Konfigurasi |
 | --- | --- |
-| Render Web Service | Root Directory `backend`, runtime Node, Build Command `npm ci --include=dev && npx prisma generate && npm run build`, Start Command `npx prisma migrate deploy && npm run start:prod`, Health Check Path `/api/health`. |
-| Render Static Site | Root Directory kosong, Build Command `test -n "$VITE_API_BASE_URL" && npm ci --include=dev && npm run build`, Publish Directory `dist`. |
-| Neon PostgreSQL | Database terpisah untuk production. Gunakan URL koneksi direct dari konsol Neon dengan `sslmode=require`. |
+| Vercel frontend | Preset Vite. Root proyek berisi kode frontend. `VITE_API_BASE_URL` berisi origin HTTPS backend tanpa akhiran `/api`. Perubahan URL memerlukan build ulang frontend. |
+| Vercel backend | Preset NestJS dengan entry point `src/main.ts` dari folder `backend/`. `FRONTEND_ORIGIN` berisi origin HTTPS frontend. Simpan `DATABASE_URL`, `JWT_SECRET`, dan `AI_API_KEY` sebagai Secret Production. |
+| Neon PostgreSQL | Branch `production` dengan koneksi direct dan `sslmode=require`. Parameter `connect_timeout=25` memberi waktu tambahan saat compute perlu aktif kembali. |
 
-Tetapkan `NODE_VERSION=24.21.0` pada kedua layanan agar sesuai dengan versi Node yang dipakai saat pengujian. Backend mengikuti `PORT` yang disediakan Render dan mendengarkan di `0.0.0.0` dalam mode production.
+Install Command backend di Vercel memasang dependensi, membuat Prisma Client, lalu menjalankan migrasi yang sudah di-commit untuk Production.
 
-| Tempat | Variabel | Isi |
-| --- | --- | --- |
-| Backend | `NODE_ENV` | `production` |
-| Backend | `FRONTEND_ORIGIN` | Origin HTTPS frontend Render, misalnya `https://frontend.example.com`. |
-| Backend | `DATABASE_URL` | URL database production dari Neon. |
-| Backend | `JWT_SECRET` | Nilai acak minimal 32 karakter, misalnya hasil `openssl rand -hex 32`. |
-| Backend | `AI_API_KEY` | API key Groq dari dashboard Groq. |
-| Backend | `AI_API_URL` | `https://api.groq.com/openai/v1/chat/completions` |
-| Backend | `AI_MODEL` | `openai/gpt-oss-20b` |
-| Frontend | `VITE_API_BASE_URL` | Origin HTTPS backend Render tanpa akhiran `/api`. Build ulang frontend setelah nilainya berubah. |
+```sh
+npm ci --include=dev && npx prisma generate && if [ "$VERCEL_ENV" = "production" ]; then npx prisma migrate deploy; fi
+```
 
-Salin URL yang diberikan Render ke kedua variabel origin. Jika frontend dibuat sebelum URL backend tersedia, isi `VITE_API_BASE_URL` setelah membuat Web Service lalu jalankan ulang deploy Static Site. Simpan kredensial di pengaturan Environment backend. Nilai berawalan `VITE_` masuk ke bundle yang diunduh pengguna.
+Saat mengembangkan perubahan skema di PostgreSQL lokal, gunakan `npx prisma migrate dev`. Di Production, `prisma migrate deploy` menerapkan migrasi yang tertunda sebelum fungsi NestJS diterbitkan.
 
-Saat membuat perubahan skema di database lokal, gunakan `npx prisma migrate dev` dan commit file SQL hasilnya. Di production, `prisma migrate deploy` dalam Start Command menerapkan migrasi yang tertunda sebelum API mulai menerima permintaan. Render menyediakan Pre-Deploy Command terpisah pada paket berbayar.
+Verifikasi production mencakup login, saran prioritas dari Groq `openai/gpt-oss-20b`, `POST /api/ai/suggest-priority` dengan status 200, dan preflight dengan status 204 serta origin frontend pada header `Access-Control-Allow-Origin`. Pemeriksaan dari origin lain tidak mendapatkan header izin CORS.
 
-Setelah kedua layanan aktif, buka `/api/health` di backend, lalu daftar atau masuk dari frontend. Buka tab Network, isi judul dan deskripsi Skill, lalu klik tombol saran prioritas. Permintaan `POST /api/ai/suggest-priority` yang berhasil menampilkan saran pada formulir. Periksa bahwa respons mengandung `Access-Control-Allow-Origin` yang cocok dengan origin frontend. Tampilkan baris yang relevan saja agar tangkapan layar tidak menyertakan token atau kredensial.
-
-Rujukan [Render Web Services](https://render.com/docs/web-services), [Render Static Sites](https://render.com/docs/static-sites), [Neon dan Prisma](https://neon.com/docs/guides/prisma), [Prisma Migrate](https://www.prisma.io/docs/orm/v6/prisma-migrate/workflows/development-and-production).
+Rujukan [NestJS di Vercel](https://vercel.com/docs/frameworks/backend/nestjs), [Neon dan Prisma](https://neon.com/docs/guides/prisma), dan [Prisma Migrate](https://www.prisma.io/docs/orm/v6/prisma-migrate/workflows/development-and-production).
