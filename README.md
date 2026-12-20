@@ -436,3 +436,58 @@ Halaman masuk tampil lebih cepat pada pengukuran sesudah optimasi. Jalur font me
 | Lighthouse sesudah, skor 100 | [Laporan akhir](docs/screenshots/minggu-12/03-lighthouse-sesudah.jpg) |
 | Halaman masuk desktop, 1536 px | [Tampilan desktop](docs/screenshots/minggu-12/04-desktop.jpg) |
 | Halaman masuk mobile, 390 px | [Tampilan mobile](docs/screenshots/minggu-12/05-mobile.jpg) |
+
+## Persiapan Jurnal Integrasi AI
+
+Kode praktikum ada di `backend/src/ai`. Dari folder `backend`, terapkan migrasi prioritas ke database lokal dengan `npx prisma migrate deploy`, jalankan `npx prisma generate`, lalu jalankan `npx tsx src/ai/tp-check.ts` untuk melihat keluaran Soal 3 dan 5.
+
+Isi `AI_API_KEY` dari Groq hanya di `backend/.env`. Salin nilai `AI_API_URL` dan `AI_MODEL` dari `.env.example` bila belum ada. Pengujian parser memakai respons contoh dan dapat dijalankan tanpa API key.
+
+Jawaban TP Soal 1 sampai 5 berada di PDF pengumpulan TP yang terpisah.
+
+## Pekan 13 Integrasi Layanan AI
+
+Fitur **Saran Prioritas AI** mengambil nama dan deskripsi Skill, lalu meminta Groq menyarankan prioritas. Endpoint `POST /api/ai/suggest-priority` membutuhkan JWT. Respons hanya mengisi draf form. Pengguna bisa mengganti prioritas sebelum memilih **Tambah** atau **Simpan Perubahan**.
+
+1. Isi `AI_API_KEY` dengan key Groq aktif di `backend/.env`. `AI_API_URL` dan `AI_MODEL` ada di contoh konfigurasi backend.
+2. Siapkan database PostgreSQL, lalu jalankan `npm ci`, `npx prisma migrate deploy`, `npx prisma generate`, dan `npm run start:dev` dari `backend/`.
+3. Dari root proyek, jalankan `npm ci` dan `npm run dev`. Masuk dan isi nama serta deskripsi Skill yang sesuai untuk dikirim ke Groq.
+4. Klik **Saran Prioritas AI**, periksa draf, lalu pilih **Tambah** jika ingin menyimpannya. Prioritas manual tetap bisa dipilih saat AI gagal.
+
+Semua 32 tes backend lulus dengan database uji yang sudah dimigrasi dan `TEST_DATABASE_URL` terpisah. Tes AI memalsukan respons eksternal agar skenario normal dan kegagalan dapat diulang tanpa key.
+
+- [Rancangan arsitektur](docs/Pekan-13-Rancangan.md)
+- [Laporan dan screenshot pengujian dalam satu PDF](docs/Laporan-Pekan-13-Integrasi-AI.pdf)
+
+## Pekan 14 Deployment Full-Stack
+
+AI SkillHub menggunakan React/Vite untuk antarmuka dan NestJS untuk API. Panduan deployment menetapkan Render untuk frontend dan backend, Neon untuk PostgreSQL, serta Groq untuk saran prioritas.
+
+### Pengaturan layanan
+
+| Layanan | Konfigurasi |
+| --- | --- |
+| Render Web Service | Root Directory `backend`, runtime Node, Build Command `npm ci --include=dev && npx prisma generate && npm run build`, Start Command `npx prisma migrate deploy && npm run start:prod`, Health Check Path `/api/health`. |
+| Render Static Site | Root Directory kosong, Build Command `test -n "$VITE_API_BASE_URL" && npm ci --include=dev && npm run build`, Publish Directory `dist`. |
+| Neon PostgreSQL | Database terpisah untuk production. Gunakan URL koneksi direct dari konsol Neon dengan `sslmode=require`. |
+
+Tetapkan `NODE_VERSION=24.21.0` pada kedua layanan agar sesuai dengan versi Node yang dipakai saat pengujian. Backend mengikuti `PORT` yang disediakan Render dan mendengarkan di `0.0.0.0` dalam mode production.
+
+| Tempat | Variabel | Isi |
+| --- | --- | --- |
+| Backend | `NODE_ENV` | `production` |
+| Backend | `FRONTEND_ORIGIN` | Origin HTTPS frontend Render, misalnya `https://frontend.example.com`. |
+| Backend | `DATABASE_URL` | URL database production dari Neon. |
+| Backend | `JWT_SECRET` | Nilai acak minimal 32 karakter, misalnya hasil `openssl rand -hex 32`. |
+| Backend | `AI_API_KEY` | API key Groq dari dashboard Groq. |
+| Backend | `AI_API_URL` | `https://api.groq.com/openai/v1/chat/completions` |
+| Backend | `AI_MODEL` | `openai/gpt-oss-20b` |
+| Frontend | `VITE_API_BASE_URL` | Origin HTTPS backend Render tanpa akhiran `/api`. Build ulang frontend setelah nilainya berubah. |
+
+Salin URL yang diberikan Render ke kedua variabel origin. Jika frontend dibuat sebelum URL backend tersedia, isi `VITE_API_BASE_URL` setelah membuat Web Service lalu jalankan ulang deploy Static Site. Simpan kredensial di pengaturan Environment backend. Nilai berawalan `VITE_` masuk ke bundle yang diunduh pengguna.
+
+Saat membuat perubahan skema di database lokal, gunakan `npx prisma migrate dev` dan commit file SQL hasilnya. Di production, `prisma migrate deploy` dalam Start Command menerapkan migrasi yang tertunda sebelum API mulai menerima permintaan. Render menyediakan Pre-Deploy Command terpisah pada paket berbayar.
+
+Setelah kedua layanan aktif, buka `/api/health` di backend, lalu daftar atau masuk dari frontend. Buka tab Network, isi judul dan deskripsi Skill, lalu klik tombol saran prioritas. Permintaan `POST /api/ai/suggest-priority` yang berhasil menampilkan saran pada formulir. Periksa bahwa respons mengandung `Access-Control-Allow-Origin` yang cocok dengan origin frontend. Tampilkan baris yang relevan saja agar tangkapan layar tidak menyertakan token atau kredensial.
+
+Rujukan [Render Web Services](https://render.com/docs/web-services), [Render Static Sites](https://render.com/docs/static-sites), [Neon dan Prisma](https://neon.com/docs/guides/prisma), [Prisma Migrate](https://www.prisma.io/docs/orm/v6/prisma-migrate/workflows/development-and-production).

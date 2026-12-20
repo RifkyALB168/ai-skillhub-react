@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { SkillPriority } from '@prisma/client';
 
 export class Skill {
   @ApiProperty({ example: 1 })
@@ -21,4 +22,7 @@ export class Skill {
 
   @ApiProperty({ example: 0 })
   favs: number;
+
+  @ApiProperty({ enum: SkillPriority, example: SkillPriority.medium })
+  priority: SkillPriority;
 }

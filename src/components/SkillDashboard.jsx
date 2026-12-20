@@ -92,6 +92,7 @@ function SkillDashboard({ token, onUnauthorized, onLogout }) {
               categories={categories}
               platforms={platforms}
               onSave={saveSkill}
+              onSuggestPriority={skillsApi.suggestPriority}
               skill={editing}
               busy={busy}
               onCancel={() => setEditing(null)}

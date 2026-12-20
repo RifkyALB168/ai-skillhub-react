@@ -7,15 +7,22 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum SkillPriority {
+  low
+  medium
+  high
+}
+
 model Skill {
-  id             Int    @id @default(autoincrement())
+  id             Int           @id @default(autoincrement())
   name           String
-  normalizedName String @unique
+  normalizedName String        @unique
   description    String
   category       String
   platform       String
   author         String
-  favs           Int    @default(0)
+  favs           Int           @default(0)
+  priority       SkillPriority @default(medium)
 }
 
 model User {

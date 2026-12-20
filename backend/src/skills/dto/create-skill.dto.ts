@@ -1,5 +1,6 @@
 import { Transform } from 'class-transformer';
 import {
+  IsEnum,
   IsIn,
   IsInt,
   IsString,
@@ -7,8 +8,10 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { SkillPriority } from '@prisma/client';
 
 export const CATEGORIES = [
   'Design',
@@ -64,4 +67,9 @@ export class CreateSkillDto {
   @Min(0)
   @Max(2_147_483_647)
   favs: number;
+
+  @ApiPropertyOptional({ enum: SkillPriority, default: SkillPriority.medium })
+  @ValidateIf((_, value: unknown) => value !== undefined)
+  @IsEnum(SkillPriority)
+  priority?: SkillPriority;
 }
